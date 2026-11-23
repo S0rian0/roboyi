@@ -48,7 +48,7 @@ def track_lin_vel_xy_yaw_frame_exp(
 ) -> torch.Tensor:
     asset: Articulation = env.scene[asset_cfg.name]
     vel_yaw = math_utils.quat_apply_inverse(
-        math_utils.yaw_quat(asset.data.root_quat_w), asset.data.root_lin_vel_w[:, :3]
+        math_utils.yaw_quat(asset.data.root_quat_w.torch), asset.data.root_lin_vel_w[:, :3]
     )
     lin_vel_error = torch.sum(torch.square(env.command_generator.command[:, :2] - vel_yaw[:, :2]), dim=1)
     reward = torch.exp(-lin_vel_error / std**2)
@@ -244,7 +244,7 @@ def body_orientation_l2(env: BaseEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg
     body_orientation = torch.stack(
         [
             math_utils.quat_apply_inverse(
-                asset.data.body_quat_w[:, body_id, :], asset.data.GRAVITY_VEC_W
+                asset.data.body_quat_w[:, body_id, :], asset.data.GRAVITY_VEC_W.torch
             )
             for body_id in asset_cfg.body_ids
             if body_id is not None

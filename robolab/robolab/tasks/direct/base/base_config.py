@@ -44,7 +44,8 @@ from isaaclab_rl.rsl_rl import (  # noqa:F401
     RslRlRndCfg,
     RslRlSymmetryCfg,
 )
-from isaaclab.sim import SimulationCfg, PhysxCfg
+from isaaclab.sim import SimulationCfg
+from isaaclab_physx.physics import PhysxCfg
 import isaaclab.sim as sim_utils
 from isaaclab.envs import DirectRLEnvCfg, ViewerCfg
 from .scene_cfg import SceneCfg
@@ -260,7 +261,7 @@ class BaseEnvCfg(DirectRLEnvCfg):
     sim: SimulationCfg = SimulationCfg(
         dt=0.005, 
         render_interval=decimation, 
-        physx=PhysxCfg(gpu_max_rigid_patch_count=10 * 2**15),
+        physics=PhysxCfg(gpu_max_rigid_patch_count=10 * 2**15),
         physics_material=sim_utils.RigidBodyMaterialCfg(
             friction_combine_mode="multiply",
             restitution_combine_mode="multiply",

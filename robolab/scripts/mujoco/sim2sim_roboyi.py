@@ -495,7 +495,7 @@ def parse_args():
 
 def main():
     args = parse_args()
-    if args.headless and args.video:
+    if args.headless and args.video and sys.platform != "win32":
         os.environ.setdefault("MUJOCO_GL", "egl")
     import mujoco
 

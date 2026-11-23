@@ -191,7 +191,7 @@ class BaseEnv(DirectRLEnv):
 
         self._pre_physics_step(actions)
 
-        is_rendering = self.sim.has_gui() or self.sim.has_rtx_sensors()
+        is_rendering = self.sim.is_rendering
 
         for _ in range(self.cfg.decimation):
             self._sim_step_counter += 1
@@ -215,7 +215,7 @@ class BaseEnv(DirectRLEnv):
         reset_env_ids = self.reset_buf.nonzero(as_tuple=False).squeeze(-1)
         if len(reset_env_ids) > 0:
             self._reset_idx(reset_env_ids)
-            if self.sim.has_rtx_sensors() and self.cfg.rerender_on_reset:
+            if self.sim.is_rendering and self.cfg.rerender_on_reset:
                 self.sim.render()
 
         self.obs_buf = self._get_observations()
@@ -235,9 +235,10 @@ class BaseEnv(DirectRLEnv):
 
     def _setup_scene(self):
         self.robot: Articulation = self.scene["robot"]
-        self.scene.clone_environments(copy_from_source=False)
-        if self.device == "cpu":
-            self.scene.filter_collisions(global_prim_paths=["/World/ground"])
+        if hasattr(self.scene, "clone_environments"):
+            self.scene.clone_environments(copy_from_source=False)
+            if self.device == "cpu":
+                self.scene.filter_collisions(global_prim_paths=["/World/ground"])
 
     def _pre_physics_step(self, actions: torch.Tensor):
         self.action_buffer.append(actions)

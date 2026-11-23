@@ -43,5 +43,5 @@ from isaaclab_tasks.utils import import_packages
 
 # The blacklist is used to prevent importing configs from sub-packages
 _BLACKLIST_PKGS = ["utils"]
-# Import all configs in this package
-import_packages(__name__, _BLACKLIST_PKGS)
+# Import all configs in this package (manager_based tasks are unavailable in Isaac Lab 3.x)
+import_packages(f"{__name__}.direct", _BLACKLIST_PKGS)

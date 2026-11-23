@@ -1,10 +1,9 @@
 # roboparty_train
 
-[![IsaacSim](https://img.shields.io/badge/IsaacSim-5.1.0-silver.svg)](https://docs.omniverse.nvidia.com/isaacsim/latest/overview.html)
+[![IsaacSim](https://img.shields.io/badge/IsaacSim-6.2.0-silver.svg)](https://docs.omniverse.nvidia.com/isaacsim/latest/overview.html)
 [![Isaac Lab](https://img.shields.io/badge/IsaacLab-main-silver)](https://isaac-sim.github.io/IsaacLab)
 [![RSL_RL](https://img.shields.io/badge/RSL_RL-3.3.0-silver)](https://github.com/leggedrobotics/rsl_rl)
-[![Python](https://img.shields.io/badge/python-3.11-blue.svg)](https://docs.python.org/3/whatsnew/3.11.html)
-[![Linux platform](https://img.shields.io/badge/platform-linux--64-orange.svg)](https://releases.ubuntu.com/22.04/)
+[![Python](https://img.shields.io/badge/python-3.12-blue.svg)](https://docs.python.org/3/whatsnew/3.12.html)
 [![Windows platform](https://img.shields.io/badge/platform-windows--64-orange.svg)](https://www.microsoft.com/en-us/)
 [![License](https://img.shields.io/badge/license-BSD--3-yellow.svg)](https://opensource.org/licenses/BSD-3-Clause)
 [![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit&logoColor=white)](https://pre-commit.com/)
@@ -33,9 +32,9 @@
 
 ## 环境要求
 
-- Python 3.11。
-- Isaac Sim 5.1.0 和 Isaac Lab main。
-- Ubuntu 22.04 x64 或 Windows x64。
+- Python 3.12（Isaac Sim 6.2 虚拟环境）。
+- Isaac Sim 6.2.0 及其自带的 Isaac Lab（isaaclab 17.x）。
+- Windows x64。
 
 请按照 Isaac Lab 的[官方安装指南](https://isaac-sim.github.io/IsaacLab/main/source/setup/installation/index.html)安装 Isaac Lab。下面的命令需要在 Isaac Lab 使用的 Python 环境中执行。
 
@@ -70,9 +69,21 @@ python robolab/scripts/tools/list_envs.py
 
 ## 用法
 
-当前机器的环境配置、PPO 训练、监控和断点续训命令见 [中文训练指南](TRAINING_CN.md)。
-
 主目录 `model/` 中的 10 自由度机器人使用 **`Roboyi-Flat`** 任务；该任务已完成 GPU PPO 短跑和断点续训验证。`RPO-*` 任务仍对应原 RoboParty 机器人。
+
+### Windows
+
+请把 `PYTHON` 指向你自己的 Isaac Sim 虚拟环境中的 Python 可执行文件：
+
+```bat
+set OMNI_KIT_ACCEPT_EULA=YES
+set PYTHON=<your-isaacsim-venv>\Scripts\python.exe
+
+%PYTHON% robolab\scripts\rsl_rl\train.py --task Roboyi-Flat --headless --num_envs 1024 --max_iterations 50
+%PYTHON% robolab\scripts\mujoco\sim2sim_roboyi.py --checkpoint logs\rsl_rl\roboyi_flat\<run>\model_49.pt --duration 10 --headless
+```
+
+RSL-RL 按最后一个迭代下标命名最终 checkpoint，因此 50 轮对应 `model_49.pt`。当前 Isaac Lab 版本不再提供 `isaaclab_tasks.manager_based`，所以只注册 direct 任务（`Roboyi-Flat`、`RPO-Flat`、`RPO-Rough`、`RPO-AttnEnc`、`RPO-Interrupt`）。
 
 ### 训练
 
@@ -115,8 +126,8 @@ python robolab/scripts/rsl_rl/play_parkour.py --task=RPO-Parkour-Play --num_envs
 自己的 10 自由度 **Roboyi-Flat** 策略使用专用入口，完整说明见 [Roboyi Sim2Sim 使用指南](SIM2SIM_CN.md)：
 
 ```bash
-./scripts/python.sh robolab/scripts/mujoco/sim2sim_roboyi.py \
-  --checkpoint logs/rsl_rl/roboyi_flat/2026-11-07_18-09-15_roboyi_walk/model_4700.pt \
+python robolab/scripts/mujoco/sim2sim_roboyi.py \
+  --checkpoint logs/rsl_rl/roboyi_flat/<run>/model_<iteration>.pt \
   --duration 60 --keyboard
 ```
 

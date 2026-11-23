@@ -70,6 +70,8 @@ parser.add_argument("--export_io_descriptors", action="store_true", default=Fals
 cli_args.add_rsl_rl_args(parser)
 # append AppLauncher cli args
 AppLauncher.add_app_launcher_args(parser)
+# Isaac Lab 3.x removed --headless from the launcher arguments.
+parser.add_argument("--headless", action="store_true", default=False, help="Run without a GUI window.")
 args_cli, hydra_args = parser.parse_known_args()
 
 # auto-enable distributed training when launched with torchrun / torch.distributed.run
@@ -84,7 +86,8 @@ if args_cli.video:
 sys.argv = [sys.argv[0]] + hydra_args
 
 # launch omniverse app
-app_launcher = AppLauncher(args_cli)
+headless = vars(args_cli).pop("headless")
+app_launcher = AppLauncher(args_cli, headless=headless)
 simulation_app = app_launcher.app
 
 """Check for minimum supported RSL-RL version."""

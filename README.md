@@ -1,10 +1,9 @@
 # roboparty_train
 
-[![IsaacSim](https://img.shields.io/badge/IsaacSim-5.1.0-silver.svg)](https://docs.omniverse.nvidia.com/isaacsim/latest/overview.html)
+[![IsaacSim](https://img.shields.io/badge/IsaacSim-6.2.0-silver.svg)](https://docs.omniverse.nvidia.com/isaacsim/latest/overview.html)
 [![Isaac Lab](https://img.shields.io/badge/IsaacLab-main-silver)](https://isaac-sim.github.io/IsaacLab)
 [![RSL_RL](https://img.shields.io/badge/RSL_RL-3.3.0-silver)](https://github.com/leggedrobotics/rsl_rl)
-[![Python](https://img.shields.io/badge/python-3.11-blue.svg)](https://docs.python.org/3/whatsnew/3.11.html)
-[![Linux platform](https://img.shields.io/badge/platform-linux--64-orange.svg)](https://releases.ubuntu.com/22.04/)
+[![Python](https://img.shields.io/badge/python-3.12-blue.svg)](https://docs.python.org/3/whatsnew/3.12.html)
 [![Windows platform](https://img.shields.io/badge/platform-windows--64-orange.svg)](https://www.microsoft.com/en-us/)
 [![License](https://img.shields.io/badge/license-BSD--3-yellow.svg)](https://opensource.org/licenses/BSD-3-Clause)
 [![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit&logoColor=white)](https://pre-commit.com/)
@@ -33,9 +32,9 @@ The repository is organized as a thin workspace with two Git submodules:
 
 ## Requirements
 
-- Python 3.11.
-- Isaac Sim 5.1.0 and Isaac Lab main.
-- Ubuntu 22.04 x64 or Windows x64.
+- Python 3.12 (the Isaac Sim 6.2 virtual environment).
+- Isaac Sim 6.2.0 and its bundled Isaac Lab (isaaclab 17.x).
+- Windows x64.
 
 Install Isaac Lab by following the [official installation guide](https://isaac-sim.github.io/IsaacLab/main/source/setup/installation/index.html). Run the commands below in the Python environment used by Isaac Lab.
 
@@ -70,9 +69,21 @@ python robolab/scripts/tools/list_envs.py
 
 ## Usage
 
-For this machine's environment setup, PPO training, monitoring, and checkpoint resume commands, see the [Chinese training guide](TRAINING_CN.md).
-
 The workspace's 10-DoF robot in `model/` uses **`Roboyi-Flat`**. GPU PPO smoke training and checkpoint resume have been verified. The `RPO-*` tasks continue to use the original RoboParty robot.
+
+### Windows
+
+Point `PYTHON` at the Python executable of your Isaac Sim virtual environment:
+
+```bat
+set OMNI_KIT_ACCEPT_EULA=YES
+set PYTHON=<your-isaacsim-venv>\Scripts\python.exe
+
+%PYTHON% robolab\scripts\rsl_rl\train.py --task Roboyi-Flat --headless --num_envs 1024 --max_iterations 50
+%PYTHON% robolab\scripts\mujoco\sim2sim_roboyi.py --checkpoint logs\rsl_rl\roboyi_flat\<run>\model_49.pt --duration 10 --headless
+```
+
+RSL-RL names the final checkpoint after the last iteration index, so 50 iterations produce `model_49.pt`. This Isaac Lab release no longer provides `isaaclab_tasks.manager_based`, so only the direct tasks (`Roboyi-Flat`, `RPO-Flat`, `RPO-Rough`, `RPO-AttnEnc`, `RPO-Interrupt`) are registered.
 
 ### Train
 
