@@ -33,7 +33,7 @@
 ## 环境要求
 
 - Python 3.12（Isaac Sim 6.2 虚拟环境）。
-- Isaac Sim 6.2.0 及其自带的 Isaac Lab（isaaclab 17.x）。
+- Isaac Sim 6.2.0 及其自带的 Isaac Lab。
 - Windows x64。
 
 请按照 Isaac Lab 的[官方安装指南](https://isaac-sim.github.io/IsaacLab/main/source/setup/installation/index.html)安装 Isaac Lab。下面的命令需要在 Isaac Lab 使用的 Python 环境中执行。
