@@ -2,10 +2,9 @@
 
 入口为 `robolab/scripts/mujoco/sim2sim_roboyi.py`，专用于自己的 **10 自由度 Roboyi-Flat** 策略。它加载训练权重，在 `model/mujoco/standing_scene.xml` 中运行机器人，不启动 Isaac Sim，也不重新训练。
 
-当前模型已于 2026-11-11 将全部连杆质量及惯量统一调整为原来的 **1.4 倍**，
-标称总质量为 **7.071565749 kg**，详见 `model/mass_properties.json`。旧 checkpoint
-及其 env.yaml 不会恢复旧模型质量：XML 路径指向当前资产，复现加重前的结果需使用
-质量调整记录中的备份模型。本文历史行走结果来自加重前模型，不代表新质量下的表现。
+默认站立场景包含 `urdf2.xml`，标称总质量为 **6.779059 kg**。部署新策略时使用该策略保存的 `params/`。
+复现旧 checkpoint 的仿真结果时，用 `--model` 指定与训练时配套的旧 MJCF 场景，保留其网格资源和 `params/`。
+本文的历史行走结果对应旧模型环境。当前模型参数见 [质量元数据](model/metadata/mass_properties.json)。
 
 ## 直接运行训练权重
 
@@ -127,11 +126,12 @@ MUJOCO_GL=egl ./scripts/python.sh robolab/scripts/mujoco/sim2sim_roboyi.py \
 - 加载 RSL-RL 的原始网络和归一化统计，使用确定性动作均值，不添加训练时的动作采样噪声或观测噪声。
 - 当前配置中策略动作先裁剪至 ±3，再乘 0.15，加默认站姿，并应用 0.9 倍关节软限位。上一拍动作使用裁剪后、缩放前的动作，按训练环境的处理顺序存入观测。
 - 默认物理步长 0.005 s，策略周期 0.02 s；每个物理步重算 `tau = kp*(q_target-q) + kd*(dq_default-dq)`，并做力矩限幅。XML 中的位置执行器在内存中改为单位增益力矩执行器，避免重复 PD；源 XML 不修改。
-- kp、kd、armature、被动阻尼、力矩限制和初始站姿从保存的训练配置读取。当前为 kp=100、kd=2、力矩 ±20 N·m、armature=0.01、被动阻尼=0.01。
+- kp、kd、armature、被动阻尼、干摩擦、力矩限制和初始站姿从保存的训练配置读取。当前为 kp=60、kd=2、力矩 ±28 N·m、armature=0.01、被动阻尼 0.05 N·m·s/rad、干摩擦 0.01 N·m。旧配置未指定干摩擦时沿用 MJCF。
+- Isaac Lab 3.x 保存的初始姿态为 `xyzw`，加载时转换为 MuJoCo 的 `wxyz`。早期配置使用 `wxyz`。
 - 支持保存配置中的 `min_delay/max_delay` 电机目标指令延迟。重置时为整组关节
   抽取延迟，回合内固定；当前新训练为 0/1/2 个训练物理步，即 0/5/10 ms。
   延迟缓冲作用于位置目标，PD 仍使用最新关节位置和速度；旧零延迟 checkpoint
-  保持原行为。随机数使用保存的环境 seed；不保证与 Isaac Lab 抽到完全相同的序列。
+  保持原行为。随机数使用保存的环境 seed；各引擎独立采样。若保存的配置启用了 Newton 执行器，则使用对应的固定 `max_delay`。
   启动输出和 `summary.json` 会记录所用的延迟范围和当前回合的抽样值。
 - 可细化 MuJoCo 物理步长，策略仍为 50 Hz。零延迟配置可用 `--physics-dt 0.002`，
   步长必须整除 0.02 s；含延迟配置还必须精确整除保存的训练物理步长，例如
@@ -148,7 +148,7 @@ MUJOCO_GL=egl ./scripts/python.sh robolab/scripts/mujoco/sim2sim_roboyi.py \
 
 质量矩阵求解和位置积分分别使用 MuJoCo 的 [`mj_solveM`](https://mujoco.readthedocs.io/en/3.3.3/APIreference/APIfunctions.html#mj-solvem) 和 [`mj_integratePos`](https://mujoco.readthedocs.io/en/3.3.3/APIreference/APIfunctions.html#mj-integratepos)。约束求解容差为 1e-10 rad/s，报告按 1e-6 rad/s 容差统计超限；它约束实际仿真速度，而不只是限制目标角度变化率。
 
-这是**分步求解的限速近似**，与 PhysX 将速度约束和接触约束一起处理的结果不完全相同。额外的约束冲量与执行器力矩分开记录；电机本身仍维持 ±20 N·m 限幅，不能把“约束冲量 / 步长”当成真实电机输出。它用于对齐训练中的理想速度约束，并不等于已经标定真实电机的转速—力矩特性。
+这是**分步求解的限速近似**。PhysX 则把速度约束和接触约束一起处理。脚本分别记录约束冲量和执行器力矩，电机力矩仍按训练配置限幅（当前为 ±28 N·m）。
 
 默认运行命令无需增加参数即可启用限速。需要与旧行为对比时，额外传入 `--disable-joint-velocity-limit`。该选项仅用于对照；源 XML 和训练配置均不修改，直接在其他程序加载 XML 不会自动获得这里的限速逻辑。
 

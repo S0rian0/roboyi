@@ -63,6 +63,7 @@ parser.add_argument("--real-time", action="store_true", default=False, help="Run
 cli_args.add_rsl_rl_args(parser)
 # append AppLauncher cli args
 AppLauncher.add_app_launcher_args(parser)
+parser.add_argument("--headless", action="store_true", help="Run without a GUI window.")
 args_cli, hydra_args = parser.parse_known_args()
 # always enable cameras to record video
 if args_cli.video:
@@ -72,7 +73,9 @@ if args_cli.video:
 sys.argv = [sys.argv[0]] + hydra_args
 
 # launch omniverse app
-app_launcher = AppLauncher(args_cli)
+launcher_args = vars(args_cli).copy()
+headless = launcher_args.pop("headless")
+app_launcher = AppLauncher(launcher_args, headless=headless)
 simulation_app = app_launcher.app
 
 """Check for installed RSL-RL version."""
@@ -386,7 +389,7 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
             policy_nn, normalizer=normalizer, path=export_model_dir, filename="policy.onnx"
         )
 
-    if not args_cli.headless:
+    if app_launcher.has_window:
         from robolab.utils.keyboard import Keyboard
         keyboard = Keyboard(env)  # noqa:F841
 

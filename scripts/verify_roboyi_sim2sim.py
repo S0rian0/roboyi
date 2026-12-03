@@ -88,8 +88,11 @@ def main():
         np.testing.assert_array_equal(saturated.previous_action, clipped)
         np.testing.assert_allclose(saturated.target, np.clip(saturated.q0 + .15 * clipped,
                                                             saturated.lower, saturated.upper))
-        assert saturated.target[2] == saturated.upper[2]
-        assert saturated.target[3] == saturated.lower[3]
+        # The default +/-3 wrapper no longer reaches the urdf2 roll limits.
+        saturated.wrapper_clip = 10.0
+        saturated.infer(np.zeros(3))
+        np.testing.assert_array_equal(saturated.target[::2], saturated.upper[::2])
+        np.testing.assert_array_equal(saturated.target[1::2], saturated.lower[1::2])
 
         keys = module.Keyboard([0, 0, 0], env["commands"]["ranges"])
         keys.callback(ord("A"))
@@ -179,7 +182,11 @@ def main():
         limited.data.qvel[limited.vadr] = [7., -8.] * 5
         mujoco.mj_forward(limited.model, limited.data)
         inertia = np.empty((limited.model.nv, limited.model.nv))
-        mujoco.mj_fullM(limited.model, inertia, limited.data.qM)
+        # Current MuJoCo reads the inertia from MjData. Older releases take qM directly.
+        try:
+            mujoco.mj_fullM(limited.model, limited.data, inertia)
+        except TypeError:
+            mujoco.mj_fullM(limited.model, inertia, limited.data.qM)
         free = limited.data.qvel.copy()
         position = limited.data.qpos.copy()
         limited.apply_velocity_limit(position)

@@ -94,7 +94,7 @@ python robolab/scripts/rsl_rl/train.py --task=<ENV_NAME> --headless --logger=ten
 ### 测试
 
 ```bash
-python robolab/scripts/rsl_rl/play.py --task=<ENV_NAME> --num_envs=1
+python robolab/scripts/rsl_rl/play.py --task=<ENV_NAME> --num_envs=1 --viz kit
 ```
 
 ### 测试 AMP

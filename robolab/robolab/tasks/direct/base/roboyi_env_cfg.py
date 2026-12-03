@@ -47,8 +47,7 @@ class RoboyiRewardCfg(RewardCfg):
     )
     feet_force = RewTerm(
         func=mdp.body_force, weight=-3e-3 / ROBOYI_MASS_SCALE,
-        # Preserve the force threshold and penalty relative to body weight:
-        # 5.051 -> 7.072 kg; threshold/cap 100 -> 140 N at mass scale 1.4.
+        # Scale the force threshold and penalty when asset masses are uniformly rescaled.
         params={"sensor_cfg": SceneEntityCfg("contact_sensor", body_names=FEET),
                 "threshold": 100.0 * ROBOYI_MASS_SCALE, "max_reward": 100.0 * ROBOYI_MASS_SCALE},
     )
@@ -131,6 +130,9 @@ class RoboyiFlatEnvCfg(BaseEnvCfg):
 
     def __post_init__(self):
         super().__post_init__()
+        # The Newton actuator path uses a fixed max_delay. Keep the per-reset
+        # group-wide delay sampled by Isaac Lab's DelayedPDActuator.
+        self.sim.use_newton_actuators = False
         self.action_space = len(ROBOYI_JOINT_NAMES)
         single_actor_obs = 9 + 3 * self.action_space
         single_critic_obs = single_actor_obs + 15 + 2 * self.action_space

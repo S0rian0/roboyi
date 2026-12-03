@@ -9,11 +9,14 @@ from isaaclab.assets import ArticulationCfg
 
 
 ROBOYI_MODEL_DIR = Path(__file__).resolve().parents[4] / "model"
-with (ROBOYI_MODEL_DIR / "actuator_parameters.json").open() as stream:
+_METADATA_DIR = ROBOYI_MODEL_DIR / "metadata"
+with (_METADATA_DIR / "naming_map.json").open(encoding="utf-8") as stream:
+    _MODEL_ENTRIES = json.load(stream)["entries"]
+with (_METADATA_DIR / "actuator_parameters.json").open(encoding="utf-8") as stream:
     ROBOYI_MOTOR_PARAMETERS = json.load(stream)
-with (ROBOYI_MODEL_DIR / "standing_pose.json").open() as stream:
+with (_METADATA_DIR / "standing_pose.json").open(encoding="utf-8") as stream:
     ROBOYI_STANDING_POSE = json.load(stream)
-with (ROBOYI_MODEL_DIR / "mass_properties.json").open() as stream:
+with (_METADATA_DIR / "mass_properties.json").open(encoding="utf-8") as stream:
     ROBOYI_MASS_PROPERTIES = json.load(stream)
 
 ROBOYI_JOINT_NAMES = list(ROBOYI_STANDING_POSE["new_zero_joint_positions_rad"])
@@ -24,7 +27,7 @@ ROBOYI_MASS_SCALE = ROBOYI_MASS_PROPERTIES["mass_scale_from_original"]
 
 ROBOYI_CFG = ArticulationCfg(
     spawn=sim_utils.UsdFileCfg(
-        usd_path=str(ROBOYI_MODEL_DIR / "isaacsim" / "roboyi.usda"),
+        usd_path=str(ROBOYI_MODEL_DIR / _MODEL_ENTRIES["usd"]),
         activate_contact_sensors=True,
         articulation_props=sim_utils.ArticulationRootPropertiesCfg(
             enabled_self_collisions=True,
@@ -48,12 +51,14 @@ ROBOYI_CFG = ArticulationCfg(
     actuators={
         "legs": DelayedPDActuatorCfg(
             joint_names_expr=ROBOYI_JOINT_NAMES,
-            effort_limit=ROBOYI_MOTOR_PARAMETERS["joint_effort_limit_Nm"],
-            effort_limit_sim=ROBOYI_MOTOR_PARAMETERS["joint_effort_limit_Nm"],
-            velocity_limit_sim=ROBOYI_MOTOR_PARAMETERS["joint_velocity_limit_rad_s"],
+            actuator_effort_limit=ROBOYI_MOTOR_PARAMETERS["joint_effort_limit_Nm"],
+            joint_effort_limit=ROBOYI_MOTOR_PARAMETERS["joint_effort_limit_Nm"],
+            joint_velocity_limit=ROBOYI_MOTOR_PARAMETERS["joint_velocity_limit_rad_s"],
             stiffness=ROBOYI_MOTOR_PARAMETERS["kp_Nm_per_rad"],
             damping=ROBOYI_MOTOR_PARAMETERS["kv_Nm_s_per_rad"],
             armature=ROBOYI_MOTOR_PARAMETERS["joint_reflected_armature_kg_m2"],
+            friction=ROBOYI_MOTOR_PARAMETERS["joint_dry_friction_Nm"],
+            dynamic_friction=ROBOYI_MOTOR_PARAMETERS["joint_dry_friction_Nm"],
             viscous_friction=ROBOYI_MOTOR_PARAMETERS["passive_damping_Nm_s_per_rad"],
             # Match the RPO command-delay randomization: 0/1/2 physics steps.
             # With the task's 5 ms physics step this is 0/5/10 ms, sampled per reset.

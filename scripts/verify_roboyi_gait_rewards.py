@@ -11,8 +11,9 @@ from isaaclab.app import AppLauncher
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--output", type=Path, default=Path("outputs/roboyi_gait_reward_verification/rewards.json"))
 AppLauncher.add_app_launcher_args(parser)
+parser.add_argument("--headless", action="store_true", help="Run without a GUI window")
 args = parser.parse_args()
-app = AppLauncher(args).app
+app = AppLauncher(args, headless=vars(args).pop("headless")).app
 
 import gymnasium as gym
 import mujoco
@@ -31,7 +32,7 @@ from robolab.tasks.direct.base.mdp.rewards import (
 
 
 def check_knee_direction():
-    source = Path(__file__).resolve().parents[1] / "model/mujoco/roboyi.xml"
+    source = Path(__file__).resolve().parents[1] / "model/mujoco/urdf2.xml"
     model = mujoco.MjModel.from_xml_path(str(source))
     data = mujoco.MjData(model)
     result = []
@@ -155,16 +156,16 @@ def check_environment():
         assert "knee_hyperextension" in base.reward_manager.active_terms
         assert base.reward_manager.get_term_cfg("feet_height").weight == 0.3
         assert base.reward_manager.get_term_cfg("feet_air_time").weight == 0.25
-        assert base.reward_manager.get_term_cfg("feet_air_time").params["threshold"] == 0.6
+        assert base.reward_manager.get_term_cfg("feet_air_time").params["threshold"] == 0.5
         assert base.reward_manager.get_term_cfg("track_lin_vel_xy_exp").params["std"] == 0.5
-        assert base.reward_manager.get_term_cfg("feet_contact_orientation_l2").weight == -0.2
+        assert base.reward_manager.get_term_cfg("feet_contact_orientation_l2").weight == -2.0
         swing_term = base.reward_manager.get_term_cfg("swing_knee_flexion")
-        assert swing_term.weight == 0.1
-        assert swing_term.params["target_flexion"] == np.deg2rad(20.0)
+        assert swing_term.weight == 0.5
+        assert swing_term.params["target_flexion"] == np.deg2rad(25.0)
         assert set(swing_term.params) == {"sensor_cfg", "knee_cfg", "target_flexion", "flexion_sign", "straight_angle"}
         assert "knee_distance" not in base.reward_manager.active_terms
         feet_term = base.reward_manager.get_term_cfg("feet_distance")
-        assert (feet_term.params["min"], feet_term.params["max"]) == (0.27, 0.33)
+        assert (feet_term.params["min"], feet_term.params["max"]) == (0.26, 0.33)
         assert [base.robot.joint_names[i] for i in swing_term.params["knee_cfg"].joint_ids] == ["Left_knee", "Right_knee"]
         assert [base.contact_sensor.body_names[i] for i in swing_term.params["sensor_cfg"].body_ids] == ["Left_foot_link", "Right_foot_link"]
         knee_ids = term.params["asset_cfg"].joint_ids
@@ -197,12 +198,12 @@ def check_contact_orientation():
     # Flat contact, tilted contact, identical tilt in the air, yaw-only contact,
     # upside-down contact, then the right foot contacting instead of the left.
     quats = torch.zeros(6, 2, 4)
-    quats[..., 0] = 1.0
+    quats[..., 3] = 1.0  # Isaac Lab uses xyzw.
     angle = np.pi / 6
     for i in (1, 2):
-        quats[i, 0] = torch.tensor([np.cos(angle/2), np.sin(angle/2), 0.0, 0.0])
-    quats[3, 0] = torch.tensor([np.cos(angle/2), 0.0, 0.0, np.sin(angle/2)])
-    quats[4, 0] = torch.tensor([0.0, 1.0, 0.0, 0.0])
+        quats[i, 0] = torch.tensor([np.sin(angle/2), 0.0, 0.0, np.cos(angle/2)])
+    quats[3, 0] = torch.tensor([0.0, 0.0, np.sin(angle/2), np.cos(angle/2)])
+    quats[4, 0] = torch.tensor([1.0, 0.0, 0.0, 0.0])
     quats[5, 1] = quats[1, 0]
     forces = torch.zeros(6, 2, 3)
     forces[:, 0, 2] = 25.0

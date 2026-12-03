@@ -16,16 +16,23 @@ parser.add_argument("--num_envs", type=int, default=16)
 parser.add_argument("--steps", type=int, default=128)
 parser.add_argument("--output", type=Path, default=Path("outputs/roboyi_ppo_verification/runtime.json"))
 AppLauncher.add_app_launcher_args(parser)
+parser.add_argument("--headless", action="store_true", help="Run without a GUI window")
 args = parser.parse_args()
-app = AppLauncher(args).app
+app = AppLauncher(args, headless=vars(args).pop("headless")).app
 
 import gymnasium as gym
 import torch
+import warp as wp
 from tensordict import TensorDict
 from rsl_rl.modules import ActorCritic
 from isaaclab_tasks.utils.parse_cfg import load_cfg_from_registry
 
 import robolab.tasks  # noqa: F401
+from robolab.assets.robots.roboyi import ROBOYI_MOTOR_PARAMETERS
+
+
+POLICY_JOINTS = [f"{side}_{joint}" for joint in ("pitch", "roll", "yaw", "knee", "ankle")
+                 for side in ("Left", "Right")]
 
 
 def main():
@@ -43,7 +50,7 @@ def main():
         assert obs["critic"].shape == (args.num_envs, cfg.state_space) == (args.num_envs, 740)
         assert robot.num_instances == args.num_envs and robot.num_joints == 10
         assert not robot.is_fixed_base
-        assert set(robot.joint_names) == set(robot.cfg.init_state.joint_pos)
+        assert list(robot.joint_names) == POLICY_JOINTS
         assert len(base.feet_cfg.body_ids) == 2
         actuator = robot.actuators["legs"]
         delay_steps = actuator.positions_delay_buffer.time_lags.clone()
@@ -51,15 +58,24 @@ def main():
         assert (delay_steps <= actuator.cfg.max_delay).all()
         torch.testing.assert_close(delay_steps, actuator.velocities_delay_buffer.time_lags)
         torch.testing.assert_close(delay_steps, actuator.efforts_delay_buffer.time_lags)
-        view = robot.root_physx_view
+        view = robot.root_view
         # Explicit PD must replace USD drives, rather than apply a second PD loop.
-        assert torch.count_nonzero(view.get_dof_stiffnesses()) == 0
-        assert torch.count_nonzero(view.get_dof_dampings()) == 0
-        torch.testing.assert_close(view.get_dof_max_velocities(), torch.full_like(view.get_dof_max_velocities(), 3.0))
-        torch.testing.assert_close(view.get_dof_max_forces(), torch.full_like(view.get_dof_max_forces(), 20.0))
-        viscous = view.get_dof_friction_properties()[..., 2]
-        torch.testing.assert_close(viscous, torch.full_like(viscous, 0.01))
-        assert (view.get_masses() > 0).all()
+        assert torch.count_nonzero(wp.to_torch(view.get_dof_stiffnesses())) == 0
+        assert torch.count_nonzero(wp.to_torch(view.get_dof_dampings())) == 0
+        velocity_limits = wp.to_torch(view.get_dof_max_velocities())
+        effort_limits = wp.to_torch(view.get_dof_max_forces())
+        friction = wp.to_torch(view.get_dof_friction_properties())
+        viscous = friction[..., 2]
+        parameters = ROBOYI_MOTOR_PARAMETERS
+        for actual, key in ((velocity_limits, "joint_velocity_limit_rad_s"),
+                            (effort_limits, "joint_effort_limit_Nm"),
+                            (friction[..., :2], "joint_dry_friction_Nm"),
+                            (viscous, "passive_damping_Nm_s_per_rad")):
+            torch.testing.assert_close(actual, torch.full_like(actual, parameters[key]))
+        limits = robot.data.joint_pos_limits.torch
+        expected = limits.new_tensor([parameters["joint_position_limits_rad"][name] for name in POLICY_JOINTS])
+        torch.testing.assert_close(limits, expected.expand_as(limits))
+        assert (wp.to_torch(view.get_masses()) > 0).all()
         assert "joint_deviation_torso" not in base.reward_manager.active_terms
         assert "joint_deviation_arms" not in base.reward_manager.active_terms
         base._pre_physics_step(torch.full((args.num_envs, 10), 1000.0, device=base.device))
@@ -105,8 +121,8 @@ def main():
             "actor_shape": list(obs["policy"].shape),
             "critic_shape": list(obs["critic"].shape),
             "active_rewards": base.reward_manager.active_terms,
-            "velocity_limit_rad_s": view.get_dof_max_velocities()[0].cpu().tolist(),
-            "effort_limit_Nm": view.get_dof_max_forces()[0].cpu().tolist(),
+            "velocity_limit_rad_s": velocity_limits[0].cpu().tolist(),
+            "effort_limit_Nm": effort_limits[0].cpu().tolist(),
             "viscous_friction": viscous[0].cpu().tolist(),
             "actuator_delay_range_steps": [actuator.cfg.min_delay, actuator.cfg.max_delay],
             "sampled_actuator_delay_steps": delay_steps.cpu().tolist(),

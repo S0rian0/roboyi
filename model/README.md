@@ -1,77 +1,62 @@
-# roboyi
+# urdf2 模型交付
 
-三份模型使用相同的机器人名称、关节名称和杆件名称，保留左右侧的 `Left` / `Right` 大小写。
+三种格式统一使用机器人名 `urdf2`，包含 11 个杆件和 10 个驱动关节。以下入口和配套文件按 `model` 示例组织。
 
 ## 模型入口
 
-- URDF：`mujoco/meshes/roboyi.urdf`
-- MuJoCo：`mujoco/roboyi.xml`
-- MuJoCo 带地面站立场景：`mujoco/standing_scene.xml`
-- USD：`isaacsim/roboyi.usda`，默认根节点 `/roboyi`
-- USD 带地面站立场景：`isaacsim/standing_scene.usda`
+| 用途 | 文件 |
+| --- | --- |
+| URDF，网格用同目录下的相对路径 | [mujoco/meshes/urdf2.urdf](mujoco/meshes/urdf2.urdf) |
+| MuJoCo 浮动基座本体 | [mujoco/urdf2.xml](mujoco/urdf2.xml) |
+| MuJoCo 带地面站立场景 | [mujoco/standing_scene.xml](mujoco/standing_scene.xml) |
+| Isaac Sim 浮动基座本体，默认 prim 为 `/urdf2` | [isaacsim/urdf2.usda](isaacsim/urdf2.usda) |
+| Isaac Sim 带地面站立场景，机器人位于 `/World/urdf2` | [isaacsim/standing_scene.usda](isaacsim/standing_scene.usda) |
 
-USD 必须连同 `isaacsim/Payload` 目录使用；URDF 和 XML 的网格位于 `mujoco/meshes`。网格文件名已与杆件名同步，网格内容未改变。
+复制或分发时，请将 `mujoco/` 连同 `meshes/`、`isaacsim/` 连同 `Payload/` 一并带上。原始导出与旧入口位于同级的 `urdf2/`。
 
-## 统一命名
+## 原包差异与对齐结果
+
+| 检查项 | 原包 | 交付版 |
+| --- | --- | --- |
+| 入口与资源 | URDF 依赖 `package://`，MJCF 本体内嵌地面，USD 需选择物理变体且包内缺少带地面场景 | URDF 可用相对路径加载，本体和场景分别提供入口，USD 默认加载物理层 |
+| 命名 | `left_pitch` 大小写混用，部分关节与杆件同名 | 左右统一用 `Left` / `Right`，踝关节用 `*_ankle`，杆件用 `*_link` |
+| 坐标和站姿 | CAD 根坐标原点在地面附近，杆件轴不统一，CAD 零位的双足底面有倾斜差和高度差 | 根原点取两髋中点，采用右手坐标 +X 向前、+Y 向左、+Z 向上。软件零位的 11 个杆件坐标轴与基座对齐，双膝保持 CAD 零位，双足底面水平等高 |
+| 惯性和驱动 | 原 URDF 的连续关节无显式限位，原 USD 的驱动、限位和过滤与 MJCF 不一致 | 使用 `urdf2` 的原始 CAD 质量、惯量和 MJCF 仿真参数，三种格式统一角度范围并记录各引擎的参数接入方式 |
+| USD 层级与碰撞 | 刚体嵌套，自碰撞默认关闭 | 刚体是 `/urdf2/Geometry` 下的同级节点，启用自碰撞，沿用原 MJCF 的 18 对排除项 |
+
+## 关节与杆件
 
 | 左关节 | 右关节 | 左杆件 | 右杆件 |
 | --- | --- | --- | --- |
-| Left_pitch | Right_pitch | Left_hip_pitch_link | Right_hip_pitch_link |
-| Left_roll | Right_roll | Left_hip_roll_link | Right_hip_roll_link |
-| Left_yaw | Right_yaw | Left_thigh_link | Right_thigh_link |
-| Left_knee | Right_knee | Left_shank_link | Right_shank_link |
-| Left_ankle | Right_ankle | Left_foot_link | Right_foot_link |
+| `Left_pitch` | `Right_pitch` | `Left_hip_pitch_link` | `Right_hip_pitch_link` |
+| `Left_roll` | `Right_roll` | `Left_hip_roll_link` | `Right_hip_roll_link` |
+| `Left_yaw` | `Right_yaw` | `Left_thigh_link` | `Right_thigh_link` |
+| `Left_knee` | `Right_knee` | `Left_shank_link` | `Right_shank_link` |
+| `Left_ankle` | `Right_ankle` | `Left_foot_link` | `Right_foot_link` |
 
-躯干保持 `base_link`。关节名描述转动自由度，杆件名描述对应实体。
+躯干名为 `base_link`。站姿零位时，左右踝关节的正转轴均沿机器人横向的 −Y。按右手定则，给任一踝关节正角度都会抬起对应的脚尖。URDF、MuJoCo 和 Isaac Sim 采用相同约定。
 
-## 坐标约定
+关节角度换算采用 `q_CAD = sign × q_交付 + offset`。右踝的 `sign` 为 −1，其余关节为 +1。左右髋 roll 的偏移约为 −0.020543 和 +0.020543 rad，其余偏移为 0。默认基座高度约 0.41655 m，双脚底面各留 0.5 mm 初始间隙。11 个 STL 内容与原始文件逐字节一致，总质量为 6.779059 kg。
 
-三份模型均采用与 RPO 相同的右手坐标约定：**+X 向前、+Y 向左、+Z 向上**。标准零位时，11 个杆件的参考坐标轴与本体轴对齐，左右脚掌局部 +Z 也朝上。运动时各杆件坐标随杆件转动。
+## 参数与碰撞
 
-旧 CAD 本体坐标到新坐标的映射为 `(x新, y新, z新) = (y旧, -x旧, z旧)`。本次重新表达了杆件、网格、质心、惯量和关节框架，保留机械结构、关节角零位及正方向。CAD 导出的真实关节轴倾斜仍保留，不把所有转轴强制改为理想轴。原始 STL 字节未变，网格由各模型的局部变换定位。
+- 沿用原 MJCF 的位置控制参数 `kp=60`、`kv=2`，力矩限幅 ±28 N·m，被动阻尼 0.05 N·m·s/rad、关节侧附加惯量 0.01 kg·m²、干摩擦 0.01 N·m。髋 roll 的角度上下限按软件零位平移，保持原仿真角度范围。
+- 原 CAD 未提供速度限值，本包沿用示例的 3 rad/s 作为仿真占位值。角度限位和速度限值均为仿真配置。Isaac Sim 的 PhysX 关节原生执行速度限制。URDF 声明速度限制并由导入器执行，MuJoCo 的原生位置执行器需由控制侧另行限制速度。
+- MuJoCo 和现成 USD 均内置 18 对装配碰撞排除。独立导入 URDF 时需显式应用 [SRDF](mujoco/meshes/urdf2.srdf) 或碰撞表，并通过导入器配置 armature 和位置控制器。
 
-`coordinate_convention.json` 保存转换矩阵、每个杆件的局部坐标映射及修改前备份路径。零位、限位和执行器参数保持不变；训练代码未改，10 自由度任务配置与控制接入仍需单独完成。
+配套文件记录 [命名映射](metadata/naming_map.json)、[坐标变换](metadata/coordinate_convention.json)、[站姿零位](metadata/standing_pose.json)、[质量及惯量](metadata/mass_properties.json)、[执行器参数](metadata/actuator_parameters.json) 和 [碰撞过滤](metadata/collision_filters.json)。命名表的交付入口以本目录为基准，历史来源以同级的 `urdf2/` 为基准。
 
-## 姿态和参数
+## 验证结果
 
-- 新零位为躯干直立、膝伸直、双脚底面水平；10 个驱动关节均为 0。
-- Roll ±15°，其他关节 ±45°；目标速度上限为 3 rad/s。USD PhysX 使用原生速度限制；URDF 声明上限，需导入器执行；当前 MuJoCo XML 的位置执行器没有实现该速度硬约束。
-- kp=100、kv=2，执行器力矩限幅 ±20 N·m。
-- RoboParty DM4340 系列仿真参考：被动阻尼 0.01 N·m·s/rad、关节侧附加惯量 0.01 kg·m²。
-- `actuator_parameters.json` 保存参数来源；`standing_pose.json` 保存软件零位映射；`naming_map.json` 保存此次更名前后的对应关系。
-- 标准 URDF 没有通用的 armature 字段，后续接入配置应读取配套参数表。URDF 网格使用同目录下的 `./*.STL` 相对路径，不再依赖 ROS 包映射。
-- USD 的 11 个刚体为 `/roboyi/Geometry` 下的同级节点，已移除固定基座关节，关节局部框架已随新坐标同步换算。
+### 踝关节方向修复
 
-## 质量调整（2026-11-11）
+- 将两个踝关节分别设为 +0.1 rad，在 URDF、MuJoCo 本体和站立场景中，踝前方 50 mm 的测点均抬高约 4.99 mm。
+- Isaac Sim 本体和站立场景中的两个踝关节框架均沿 −Y。实际仿真中向双踝发送正角度目标，两个踝关节读数均为正，双脚尖均相对各自的小腿抬起。
+- MuJoCo 站立场景以 2 ms 步长运行 8 秒，双脚接地，最大躯干倾角约 0.90°，无数值警告。
 
-当前 URDF、MuJoCo XML 和 USD Physics 层的 11 个连杆质量均为原来的 **1.4 倍**，
-标称总质量由 **5.051118392 kg** 增至 **7.071565749 kg**。各连杆惯性张量同时乘以
-1.4；按几何和质量分布比例不变处理，质心、主惯性轴、网格、关节框架及默认站姿不变。
-USD 同时更新 PhysX 的主惯量及 Newton 的完整惯性张量。
+### 初版交付验证
 
-`mass_properties.json` 记录各连杆原始/当前质量、缩放假设及原文件备份位置。
-缩放已写入模型文件，加载时不得再次乘以 1.4。电机额外转子惯量 armature、PD 增益、
-被动阻尼、力矩和速度上限沿用原电机参数；增加连杆质量不代表增加电机能力。
-
-Roboyi 训练配置同步调整基座附加质量扰动至 ±0.28 kg，保持其原相对幅度；
-足底力惩罚的门槛和超量上限从 100 N 增至 140 N，权重除以 1.4，以维持同等
-相对体重下的惩罚。腿部质量 ±10% 随机化继续围绕当前的新质量执行。
-
-旧 checkpoint、导出策略及其 `params/env.yaml` / `agent.yaml` 没有重写或重新训练。
-这些配置引用的模型路径仍相同，因此用旧策略启动当前模型时也会加载新质量；
-复现加重前仿真需要恢复备份模型，不能只使用旧 env.yaml。
-已运行的 Isaac/MuJoCo 进程不会热加载修改，需重启后生效。
-
-## 碰撞过滤
-
-保留自碰撞，排除 `base_link` 与左右髋 pitch、髋 roll、大腿共 6 对装配碰撞。MJCF 与现成 USD 已内置相同过滤。
-
-`collision_filters.json` 和 `mujoco/meshes/roboyi.srdf` 保存这 6 对配置。标准 URDF 无法独立表达这些过滤；重新导入 URDF 时必须显式应用，不能假定 Isaac Sim 自动读取 SRDF。需要直接使用已包含过滤的资产时，加载现成 USD。
-
-## 验证范围
-
-2026-11-07 坐标转换后的正式模型检查：9 组关节姿态下，URDF/MJCF 的网格、质心和关节轴均与原模型做相同坐标转换的结果一致；USD 几何及关节框架同步通过检查。MuJoCo 站立 8 秒，双脚接地、无数值警告，最大倾角约 0.810°。
-
-独立 ovphysx CPU 引擎：11 个杆件、10 个关节；2 ms 与 5 ms 步长均站立 2 秒，最大躯干倾角分别约 0.821°、0.888°；无地面场景自由落体验证浮动基座。运行时读回的 kp、kv、力矩、速度限制、armature 和被动阻尼均与参数表一致。
-
-本次没有修改训练代码，也未运行 Isaac Lab/PPO、Newton 或真机。最新坐标转换说明和结果位于 `../model_checks/20261107/axis_alignment/`；较早的模型修复记录保留在 `../model_checks/20261107/report_fixes/`，其中“CAD 坐标保留”的描述属于本次转换前版本。
+- 零位加 8 组非零关节姿态，检查原 CAD 与交付 URDF、MJCF 的几何变换、质心、惯量与关节轴。USD 另通过零位网格、惯量、关节框架及引用检查。SRDF、MJCF 和 USD 的 18 对排除项一致。
+- MuJoCo 3.12.0，2 ms 步长自由站立 8 秒，双脚接地，最大躯干倾角约 0.90°，无数值警告。
+- Isaac Sim 6.2.0（PhysX CPU），2 ms 步长自由站立 8 秒、5 ms 步长自由站立 2 秒，双脚接地，最大躯干倾角分别约 0.02° 和 0.04°。10 个关节的角度范围、速度、力矩、增益、阻尼、干摩擦和附加惯量均通过运行时读回。
+- MuJoCo 和 Isaac Sim 的无地面本体入口均通过自由落体验证。验证覆盖本包的模型加载和仿真站立。

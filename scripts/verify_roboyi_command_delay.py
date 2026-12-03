@@ -12,8 +12,9 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--config-dir", type=Path, required=True)
 parser.add_argument("--output", type=Path, default=Path("outputs/roboyi_delay_verification/delay_semantics.json"))
 AppLauncher.add_app_launcher_args(parser)
+parser.add_argument("--headless", action="store_true", help="Run without a GUI window")
 args = parser.parse_args()
-app = AppLauncher(args).app
+app = AppLauncher(args, headless=vars(args).pop("headless")).app
 
 import mujoco
 import numpy as np
@@ -35,6 +36,7 @@ class ZeroPolicy(torch.nn.Module):
 def main():
     env, agent = module.load_config(args.config_dir)
     assert module.actuator_delay_range(env["scene_context"]["robot"]["actuators"]["legs"]) == (0, 2)
+    env["sim"]["use_newton_actuators"] = False  # Compare against the shared-delay Isaac Lab actuator.
     cfg = DelayedPDActuatorCfg(joint_names_expr=["test_joint"], min_delay=0, max_delay=2,
                               stiffness=100.0, damping=2.0, effort_limit=20.0)
     native = DelayedPDActuator(cfg, joint_names=["test_joint"], joint_ids=slice(None), num_envs=3, device="cpu")

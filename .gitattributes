@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.usda text eol=lf
+*.urdf text eol=lf
+*.srdf text eol=lf
+*.xml  text eol=lf

@@ -65,7 +65,7 @@ frame = concat(
 - [base_env.py](robolab/robolab/tasks/direct/base/base_env.py)：`compute_current_observations()`，约第 143–163 行。
 - [base_config.py](robolab/robolab/tasks/direct/base/base_config.py)：`ObsScalesCfg`、`NormalizationCfg`，约第 100–117 行。
 - [roboyi_env_cfg.py](robolab/robolab/tasks/direct/base/roboyi_env_cfg.py)：关闭高度扫描，约第 135–138 行。
-- [standing_pose.json](model/standing_pose.json)：`root_axes`。
+- [standing_pose.json](model/metadata/standing_pose.json)：`root_axes`。
 
 ## 3. 历史堆叠顺序
 
@@ -177,13 +177,13 @@ dq_default = [0.0] * 10  # rad/s
 
 默认关节角来自 `standing_pose.json` 的 `new_zero_joint_positions_rad`，资产配置将其赋给 `init_state.joint_pos`。
 
-该模型的零位定义为：躯干直立、膝关节伸直、双脚测得的鞋底平面水平。JSON 中的 `old_urdf_q_equals_new_q_plus_rad` 记录旧 URDF 与新模型坐标的偏移，**不是当前策略的默认关节角**。文件还注明实体硬件零位未改变；硬件侧需要按实际标定转换到模型坐标。
+`urdf2` 的零位为躯干直立、双膝处在 CAD 零位、双侧鞋底平面水平。原始 CAD 与交付坐标按 `q_CAD = sign × q_交付 + offset` 转换，右踝的 CAD 转换符号为 −1。实物对接需要使用设备的零位标定。
 
 默认角与环境重置时加入的随机关节扰动也是两个不同概念：观测中的位置偏差始终减去默认角。
 
 代码依据：
 
-- [standing_pose.json](model/standing_pose.json)：`zero_definition`、`new_zero_joint_positions_rad`、`physical_hardware_zero_not_changed`。
+- [standing_pose.json](model/metadata/standing_pose.json)：`zero_definition`、`new_zero_joint_positions_rad`、`joint_coordinate_conversion`。
 - [roboyi.py](robolab/robolab/assets/robots/roboyi.py)：约第 37–40 行。
 - [roboyi_env_cfg.py](robolab/robolab/tasks/direct/base/roboyi_env_cfg.py)：重置关节位置扰动配置，约第 164 行。
 

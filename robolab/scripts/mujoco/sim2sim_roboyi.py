@@ -25,8 +25,7 @@ import yaml
 
 
 ROOT = Path(__file__).resolve().parents[3]
-# Runtime articulation order verified in outputs/roboyi_ppo_verification/runtime.json.
-# This is the policy's order, not the order of init_state.joint_pos in YAML.
+# Roboyi-Flat's PhysX articulation order, independent of the order in the MJCF or YAML.
 POLICY_JOINTS = [f"{side}_{joint}" for joint in ("pitch", "roll", "yaw", "knee", "ankle")
                  for side in ("Left", "Right")]
 
@@ -52,7 +51,7 @@ def load_config(directory):
         path = directory / name
         if not path.is_file():
             raise ValueError(f"Missing {path}; pass --config-dir pointing to the run's params directory")
-        configs.append(yaml.load(path.read_text(), Loader=ConfigLoader))
+        configs.append(yaml.load(path.read_text(encoding="utf-8"), Loader=ConfigLoader))
     env, agent = configs
     asset = env["scene_context"]["robot"]
     if set(asset["init_state"]["joint_pos"]) != set(POLICY_JOINTS):
@@ -67,13 +66,15 @@ def load_config(directory):
     return env, agent
 
 
-def actuator_delay_range(motor):
-    """Resolve delay in saved training physics steps (zero for legacy runs)."""
+def actuator_delay_range(motor, *, use_newton_actuators=False):
+    """Resolve the delay in saved training physics steps."""
     low, high = motor.get("min_delay", 0), motor.get("max_delay", 0)
     if any(isinstance(value, bool) or not isinstance(value, int) for value in (low, high)):
         raise ValueError("Actuator delay bounds must be integer physics steps")
     if not 0 <= low <= high:
         raise ValueError("Expected 0 <= min_delay <= max_delay")
+    if use_newton_actuators:
+        return high, high
     return low, high
 
 
@@ -167,7 +168,15 @@ class RoboyiSim:
         self.q0 = joint_values(self.initial["joint_pos"])
         self.dq0 = joint_values(self.initial["joint_vel"])
         motor = asset["actuators"]["legs"]
-        self.min_delay, self.max_delay = actuator_delay_range(motor)
+        self.root_quat = self.initial["rot"]
+        if "actuator_effort_limit" in motor:
+            # Isaac Lab 3.x saves xyzw and the renamed actuator fields together.
+            # Older runs already store the wxyz order that MuJoCo expects.
+            x, y, z, w = self.root_quat
+            self.root_quat = (w, x, y, z)
+        self.min_delay, self.max_delay = actuator_delay_range(
+            motor, use_newton_actuators=env["sim"].get("use_newton_actuators", False)
+        )
         self.training_physics_dt = env["sim"]["dt"]
         self._delay_rng = np.random.default_rng(env.get("seed", 42))
         if self.max_delay:
@@ -182,8 +191,10 @@ class RoboyiSim:
         self._target_history = deque(maxlen=self.max_delay * self._delay_step_multiplier + 1)
         self.kp = joint_values(motor["stiffness"])
         self.kd = joint_values(motor["damping"])
-        self.effort = joint_values(motor["effort_limit"])
-        self.velocity_limit = joint_values(motor["velocity_limit_sim"])
+        effort = motor.get("actuator_effort_limit")
+        self.effort = joint_values(motor["effort_limit"] if effort is None else effort)
+        velocity_limit = motor.get("joint_velocity_limit")
+        self.velocity_limit = joint_values(motor["velocity_limit_sim"] if velocity_limit is None else velocity_limit)
         if not np.isfinite(self.velocity_limit).all() or np.any(self.velocity_limit <= 0):
             raise ValueError("Joint velocity limits must be finite and positive")
         self.enforce_velocity_limit = enforce_velocity_limit
@@ -207,6 +218,8 @@ class RoboyiSim:
         model.actuator_forcerange[self.aids] = np.column_stack((-self.effort, self.effort))
         model.dof_armature[self.vadr] = joint_values(motor["armature"])
         model.dof_damping[self.vadr] = joint_values(motor["viscous_friction"])
+        if motor.get("friction") is not None:
+            model.dof_frictionloss[self.vadr] = joint_values(motor["friction"])
         limits = model.jnt_range[self.joints]
         center = limits.mean(axis=1)
         half = np.diff(limits, axis=1).ravel() * asset["soft_joint_pos_limit_factor"] / 2
@@ -230,7 +243,7 @@ class RoboyiSim:
         self.mj.mj_resetData(self.model, self.data)
         adr = self.model.jnt_qposadr[self.root_joint]
         self.data.qpos[adr:adr + 3] = self.initial["pos"]
-        self.data.qpos[adr + 3:adr + 7] = self.initial["rot"]  # wxyz in both engines
+        self.data.qpos[adr + 3:adr + 7] = self.root_quat
         self.data.qpos[self.qadr] = self.q0
         self.data.qvel[self.vadr] = self.dq0
         self.previous_action = np.zeros(10, dtype=np.float32)
